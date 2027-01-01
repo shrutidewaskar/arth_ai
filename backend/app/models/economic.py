@@ -331,3 +331,51 @@ class TaxRuleVersion(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
 
     source = relationship("ExternalSource", back_populates="tax_rule_versions")
+
+
+# ============================================================================
+# PART 9: INGESTION AUDIT & RAW SOURCE PRESERVATION
+# ============================================================================
+
+class IngestionRun(Base):
+    """Audit log of every external economic data ingestion execution."""
+    __tablename__ = "ingestion_runs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_id = Column(UUID(as_uuid=True), ForeignKey("external_sources.id", ondelete="SET NULL"), nullable=True)
+    adapter_name = Column(String(100), nullable=False, index=True)
+    trigger_type = Column(String(50), default="MANUAL", nullable=False)
+    status = Column(String(50), default="RUNNING", nullable=False)
+    records_fetched = Column(Integer, default=0, nullable=False)
+    records_inserted = Column(Integer, default=0, nullable=False)
+    records_updated = Column(Integer, default=0, nullable=False)
+    records_skipped_duplicate = Column(Integer, default=0, nullable=False)
+    records_quarantined = Column(Integer, default=0, nullable=False)
+    error_summary = Column(Text, nullable=True)
+    started_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    raw_records = relationship("RawSourceRecord", back_populates="ingestion_run", cascade="all, delete-orphan")
+
+
+class RawSourceRecord(Base):
+    """Preserves raw external payloads, content hashes, and validation status for auditability."""
+    __tablename__ = "raw_source_records"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    ingestion_run_id = Column(UUID(as_uuid=True), ForeignKey("ingestion_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_id = Column(UUID(as_uuid=True), ForeignKey("external_sources.id", ondelete="SET NULL"), nullable=True)
+    original_url = Column(String(1024), nullable=False)
+    source_document_id = Column(String(255), nullable=True)
+    content_hash = Column(String(64), nullable=False, index=True)
+    content_type = Column(String(100), default="application/json", nullable=False)
+    raw_payload = Column(Text, nullable=True)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    retrieved_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    parsing_status = Column(String(50), default="PENDING", nullable=False)
+    ingestion_status = Column(String(50), default="PENDING", nullable=False)
+    validation_errors = Column(JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    ingestion_run = relationship("IngestionRun", back_populates="raw_records")
+

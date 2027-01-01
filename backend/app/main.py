@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.database import get_db
 from app.api.endpoints import router as api_router
+from app.api.intelligence_endpoints import router as intelligence_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -29,6 +30,7 @@ app.add_middleware(
 
 # Register API Router
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(intelligence_router, prefix=settings.API_V1_STR)
 
 @app.get("/health")
 async def health_check(db: AsyncSession = Depends(get_db)):
