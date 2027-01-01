@@ -17,11 +17,19 @@ function VerifyErrorContent() {
   const [loading, setLoading] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(() => setCooldownSeconds((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldownSeconds]);
 
   const isExpired = errorCode === "otp_expired" || error === "access_denied";
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (cooldownSeconds > 0) return;
     if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
       setResendError("Please enter a valid email address.");
       return;
@@ -44,12 +52,20 @@ function VerifyErrorContent() {
       });
 
       if (resendErr) {
-        setResendError(resendErr.message);
+        const msg = resendErr.message || "Failed to submit verification email request.";
+        if (msg.toLowerCase().includes("rate limit") || resendErr.status === 429) {
+          setResendError("Email rate limit reached. Please wait a few minutes before requesting another link.");
+          setCooldownSeconds(60);
+        } else {
+          setResendError(msg);
+        }
       } else {
         setResendSuccess(true);
+        setCooldownSeconds(60);
       }
-    } catch (err: any) {
-      setResendError(err.message || "Failed to resend verification link.");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to submit verification email request.";
+      setResendError(message);
     } finally {
       setLoading(false);
     }
@@ -80,10 +96,11 @@ function VerifyErrorContent() {
           >
             <div className="flex items-center justify-center gap-1.5 text-emerald-600">
               <CheckCircle2 className="h-5 w-5" />
-              <span>Fresh verification link sent!</span>
+              <span>Verification email request submitted.</span>
             </div>
             <p className="text-[11px] text-emerald-700 font-medium">
-              Please check your inbox at <span className="font-bold">{email}</span> and click the latest link.
+              Please check your inbox and spam folder at <span className="font-bold">{email}</span> and click the latest link.
+              {cooldownSeconds > 0 && ` You can request another link in ${cooldownSeconds}s.`}
             </p>
           </motion.div>
         ) : (

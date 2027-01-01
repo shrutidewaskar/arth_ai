@@ -108,11 +108,11 @@ export default function RegisterPage() {
               </div>
               <h3 className="text-lg font-black text-slate-800">Check your email</h3>
               <p className="text-xs md:text-sm text-slate-500 font-semibold leading-relaxed">
-                We've sent a verification link to:
+                Verification email request submitted for:
                 <span className="block font-black text-slate-700 mt-1">{email}</span>
               </p>
               <p className="text-[11px] text-slate-400 font-bold leading-normal pt-2">
-                Click the confirmation link inside the email to verify your account and access your personal dashboard.
+                Please check your inbox and spam folder, then click the confirmation link to verify your account.
               </p>
 
               <div className="pt-4 border-t border-slate-100 space-y-3">
